@@ -1,0 +1,300 @@
+---====== Load spawner ======---
+
+local spawner = loadstring(game:HttpGet("https://raw.githubusercontent.com/RegularVynixu/Utilities/main/Doors/Entity%20Spawner/V2/Source.lua"))()
+
+---====== Create entity ======---
+
+local entity = spawner.Create({
+	Entity = {
+		Name = "draft",
+		Asset = "https://github.com/eoyoustme/ohh/blob/main/draft.rbxm?raw=true",
+		HeightOffset = 4
+	},
+	Lights = {
+		Flicker = {
+			Enabled = false,
+			Duration = 1
+		},
+		Shatter = true,
+		Repair = false
+	},
+	Earthquake = {
+		Enabled = false
+	},
+	CameraShake = {
+		Enabled = true,
+		Range = 100,
+		Values = {1.5, 20, 0.1, 1} -- Magnitude, Roughness, FadeIn, FadeOut
+	},
+	Movement = {
+		Speed = 200,
+		Delay = 13,
+		Reversed = true
+	},
+	Rebounding = {
+		Enabled = false,
+		Type = "Ambush", 
+		Min = 1,
+		Max = 1,
+		Delay = 2
+	},
+	Damage = {
+		Enabled = true,
+		Range = 40,
+		Amount = 125
+	},
+	Crucifixion = {
+		Enabled = true,
+		Range = 40,
+		Resist = false,
+		Break = true
+	},
+	Death = {
+		Type = "Guiding", 
+		Hints = {"you die to draft", "he is to from the lastest doors", "if yo uhear a scream", "you need hide beforce everything bad"},
+		Cause = ""
+	}
+})
+
+---====== Debug entity ======---
+
+entity:SetCallback("OnSpawned", function()
+	print("Entity has spawned successfully!")
+	
+	task.spawn(function()
+		local entityModel = nil
+		
+		-- Upgraded capture system to catch the model regardless of name bugs
+		local connection
+		connection = workspace.DescendantAdded:Connect(function(descendant)
+			if descendant:IsA("Model") and (descendant.Name == "draft" or descendant.Name == "Unknown" or descendant:FindFirstChild("RushNew") or descendant:FindFirstChild("PrimaryPart")) then
+				entityModel = descendant
+				connection:Disconnect()
+			end
+		end)
+		
+		task.wait(0.1) -- Slightly increased wait time to ensure physical assembly loads
+		if connection then connection:Disconnect() end
+		
+		if not entityModel then
+			for _, v in ipairs(workspace:GetDescendants()) do
+				if v:IsA("Model") and (v.Name == "draft" or v.Name == "Unknown" or v:FindFirstChild("RushNew")) then
+					entityModel = v
+					break
+				end
+			end
+		end
+		
+		if entityModel then
+			-- Look for ANY valid physical node to attach the effects to
+			local root = entityModel:FindFirstChild("RushNew") or entityModel.PrimaryPart or entityModel:FindFirstChildWhichIsA("BasePart")
+			
+			if root then
+				-- Custom Ambient Entry Sound
+				local spawnSound = Instance.new("Sound")
+				spawnSound.SoundId = "rbxassetid://9114223143" 
+				spawnSound.Volume = 2
+				spawnSound.Parent = root
+				spawnSound:Play()
+				
+				-- Continuous moving rumble sound
+				local moveSound = Instance.new("Sound")
+				moveSound.SoundId = "rbxassetid://9114227192" 
+				moveSound.Volume = 2.5
+				moveSound.PlaybackSpeed = 0.65 
+				moveSound.Looped = true
+				moveSound.Parent = root
+				moveSound:Play()
+
+				-- Scream & Shatter Trigger
+				task.delay(3, function()
+					if root and root.Parent then
+						if spawner.ShatterLights then
+							spawner.ShatterLights()
+						end
+						
+						local scream = Instance.new("Sound")
+						scream.SoundId = "rbxassetid://9069609268" 
+						scream.PlaybackSpeed = 0.55 
+						scream.Volume = 3.5
+						scream.Parent = root
+						scream:Play()
+					end
+				end)
+
+				-- Setup Smoky Trail Attachments
+				local attachment0 = Instance.new("Attachment")
+				attachment0.Name = "TrailAttachment0"
+				attachment0.Position = Vector3.new(0, 3.5, 0)
+				attachment0.Parent = root
+
+				local attachment1 = Instance.new("Attachment")
+				attachment1.Name = "TrailAttachment1"
+				attachment1.Position = Vector3.new(0, -3.5, 0)
+				attachment1.Parent = root
+
+				-- Construct the Red Smoke Trail
+				local smokeTrail = Instance.new("Trail")
+				smokeTrail.Attachment0 = attachment0
+				smokeTrail.Attachment1 = attachment1
+				
+				smokeTrail.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 10, 10)),   
+					ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 0, 0)),  
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 0, 0))       
+				})
+				
+				smokeTrail.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.05),       
+					NumberSequenceKeypoint.new(0.3, 0.2),  
+					NumberSequenceKeypoint.new(0.7, 0.5),   
+					NumberSequenceKeypoint.new(1, 1)        
+				})
+				
+				smokeTrail.Texture = "rbxassetid://24290760" 
+				smokeTrail.LightEmission = 0.60              
+				smokeTrail.LightInfluence = 0                
+				smokeTrail.Lifetime = 1.8                    
+				
+				smokeTrail.WidthScale = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1.2),
+					NumberSequenceKeypoint.new(0.2, 5.5),    
+					NumberSequenceKeypoint.new(0.7, 3.8),
+					NumberSequenceKeypoint.new(1, 0)
+				})
+				
+				smokeTrail.Parent = root
+			end
+		end
+	end)
+end)
+
+entity:SetCallback("OnStartMoving", function()
+	print("Entity has started moving")
+end)
+
+entity:SetCallback("OnEnterRoom", function(room, firstTime)
+	if firstTime == true then
+		print("Entity has entered room: ".. room.Name)
+	end
+end)
+
+entity:SetCallback("OnDamagePlayer", function(newHealth)
+	if newHealth == 0 then
+		local RunService = game:GetService("RunService")
+		local TweenService = game:GetService("TweenService")
+		local Players = game:GetService("Players")
+		local player = Players.LocalPlayer
+
+		local FINAL_TWEEN_DURATION = 0.4 
+		local FINAL_SIZE = UDim2.new(1.6, 0, 1.6, 0) 
+
+		local sound = Instance.new("Sound", workspace)
+		sound.SoundId = "rbxassetid://80686090832850"
+		sound.Volume = 3
+		local distortion = Instance.new("DistortionSoundEffect", sound)
+		distortion.Level = 0.65
+
+		local soundBass = Instance.new("Sound", workspace)
+		soundBass.SoundId = "rbxassetid://9069609268" 
+		soundBass.Volume = 2.5
+
+		task.wait(0.05)
+		if sound then sound:Play() end
+		if soundBass then soundBass:Play() end
+
+		task.spawn(function()
+			local duration = 2.0 
+			local startTick = tick()
+			while tick() - startTick < duration do
+				local elapsed = tick() - startTick
+				local alpha = math.min(elapsed / duration, 1)
+				local pitchOffset = (math.cos(alpha * math.pi * 2) + 1) / 2 
+				local currentPitch = 0.45 + (0.55 * pitchOffset) 
+				if sound and sound.Parent then sound.PlaybackSpeed = currentPitch end
+				if soundBass and soundBass.Parent then soundBass.PlaybackSpeed = currentPitch end
+				task.wait()
+			end
+		end)
+
+		-- Custom Bite Sound
+		task.delay(2.8, function()
+			local biteSound = Instance.new("Sound", workspace)
+			biteSound.SoundId = "rbxassetid://128253498203949" 
+			biteSound.Volume = 4.5
+			biteSound:Play()
+			task.delay(1, function() biteSound:Destroy() end)
+		end)
+
+		local screen = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+		screen.IgnoreGuiInset = true
+
+		local background = Instance.new("Frame", screen)
+		background.AnchorPoint = Vector2.new(0.5, 0.5)
+		background.Size = UDim2.new(2, 0, 2, 0)
+		background.Position = UDim2.new(0.5, 0, 0.5, 0)
+		background.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+
+		local staticOverlay = Instance.new("ImageLabel", screen)
+		staticOverlay.AnchorPoint = Vector2.new(0.5, 0.5)
+		staticOverlay.Size = UDim2.new(1, 0, 1, 0)
+		staticOverlay.Position = UDim2.new(0.5, 0, 0.5, 0)
+		staticOverlay.Image = "rbxassetid://10849912140" 
+		staticOverlay.ImageColor3 = Color3.fromRGB(255, 0, 0)
+		staticOverlay.BackgroundTransparency = 1
+		staticOverlay.ImageTransparency = 0.4
+
+		local image = Instance.new("ImageLabel", screen)
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.Position = UDim2.new(0.5, 0, 0.5, 0)
+		image.BackgroundTransparency = 1
+		image.Size = UDim2.new(0.2, 0, 0.2, 0) 
+		image.Image = "rbxassetid://12350293176"
+
+		task.spawn(function()
+			while background and background.Parent do
+				background.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+				staticOverlay.ImageTransparency = 0.2
+				task.wait(0.04)
+				if not background or not background.Parent then break end
+				background.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+				staticOverlay.ImageTransparency = 0.5
+				task.wait(0.04)
+			end
+		end)
+
+		local ROT_AMPLITUDE = 25
+		local PERIOD = 0.05
+		local JITTER_X = 85
+		local JITTER_Y = 85
+
+		local t0 = tick()
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			if not image or not image.Parent then
+				if conn then conn:Disconnect() end
+				return
+			end
+			local elapsed = tick() - t0
+			local s = math.sin(2 * math.pi * elapsed / PERIOD)
+			image.Rotation = ROT_AMPLITUDE * s
+			
+			local offsetX = math.sin(5 * math.pi * elapsed / (PERIOD * 1.2)) * JITTER_X
+			local offsetY = math.cos(5 * math.pi * elapsed / (PERIOD * 0.9)) * JITTER_Y
+			image.Position = UDim2.new(0.5, offsetX, 0.5, offsetY)
+		end)
+
+		local bigTween = TweenService:Create(image, TweenInfo.new(FINAL_TWEEN_DURATION, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = FINAL_SIZE})
+		bigTween:Play()
+
+		task.wait(3.5)
+		if conn then conn:Disconnect() end
+		if sound then sound:Destroy() end
+		if soundBass then soundBass:Destroy() end
+		if screen then screen:Destroy() end
+	end
+end)
+
+---====== Run entity ======---
+
+entity:Run()
